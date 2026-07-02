@@ -1,0 +1,1 @@
+{"id": "cd4d9ef11314", "name": "sample.mp4", "created": "2026-07-02 00:50:51", "original": "original.mp4", "opts": {"detect": ["face", "plate", "screen"], "stride": 2, "detect_width": 640}}

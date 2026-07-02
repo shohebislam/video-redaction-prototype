@@ -1,0 +1,1 @@
+{"id": "d948d37f32a7", "name": "sample.mp4", "created": "2026-07-02 15:27:37", "original": "original.mp4", "opts": {"detect": ["face", "plate", "screen"], "stride": 2, "detect_width": 640}, "video": {"fps": 24.0, "width": 640, "height": 360, "frame_count": 144}}

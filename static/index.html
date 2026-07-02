@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redaction Review</title>
+<style>
+  :root{
+    --bg:#15181c; --panel:#1d2126; --panel-2:#22272d; --line:#2c323a;
+    --text:#e6eaee; --muted:#8a929c; --faint:#5c6570;
+    --amber:#ffb224; --amber-dim:#8a6410; --steel:#6fa8dc; --red:#e5644e;
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,Menlo,monospace;
+    --sans:-apple-system,"Segoe UI",Roboto,Inter,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+  .eyebrow{font:600 10.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;gap:14px;padding:10px 18px;
+         border-bottom:1px solid var(--line);background:var(--panel)}
+  .mark{width:26px;height:26px;border:1.5px solid var(--amber);position:relative;flex:none}
+  .mark::after{content:"";position:absolute;inset:5px;
+    background:repeating-linear-gradient(45deg,var(--amber) 0 2px,transparent 2px 5px)}
+  header h1{font-size:14px;font-weight:600;letter-spacing:.02em}
+  header .case{margin-left:auto;text-align:right}
+  header .case .name{font:12px var(--mono);color:var(--text)}
+  header .case .sub{font:10.5px var(--mono);color:var(--faint)}
+
+  main{max-width:1360px;margin:0 auto;padding:18px}
+
+  /* ---------- upload ---------- */
+  .drop{border:1.5px dashed var(--line);background:var(--panel);padding:56px 24px;
+        text-align:center;cursor:pointer;transition:border-color .15s}
+  .drop:hover,.drop.over{border-color:var(--amber)}
+  .drop h2{font-size:17px;font-weight:600;margin-bottom:6px}
+  .drop p{color:var(--muted);font-size:13px}
+  .opts{display:flex;flex-wrap:wrap;gap:18px;margin-top:16px;padding:14px 16px;
+        background:var(--panel);border:1px solid var(--line);align-items:center}
+  .opts label.cb{display:flex;gap:7px;align-items:center;font-size:13px;color:var(--text);cursor:pointer}
+  .opts input[type=checkbox]{accent-color:var(--amber);width:15px;height:15px}
+  .opts select{background:var(--panel-2);color:var(--text);border:1px solid var(--line);padding:5px 8px}
+  .hint{color:var(--faint);font-size:12px;margin-top:10px}
+  .prev-projects{margin-top:26px}
+  .prev-projects a{display:block;padding:10px 14px;border:1px solid var(--line);
+        background:var(--panel);color:var(--text);text-decoration:none;margin-top:8px;font:12.5px var(--mono)}
+  .prev-projects a:hover{border-color:var(--amber)}
+
+  /* ---------- progress ---------- */
+  .stagebox{background:var(--panel);border:1px solid var(--line);padding:34px;text-align:center}
+  .bar{height:6px;background:var(--panel-2);margin:18px auto 8px;max-width:520px;position:relative;overflow:hidden}
+  .bar i{position:absolute;inset:0;transform-origin:left;background:var(--amber);transform:scaleX(0);transition:transform .3s}
+  .stage-label{font:12px var(--mono);color:var(--muted)}
+
+  /* ---------- review layout ---------- */
+  .review{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:16px}
+  @media(max-width:980px){.review{grid-template-columns:1fr}}
+
+  .stagewrap{background:#000;position:relative;border:1px solid var(--line)}
+  .stagewrap video{display:block;width:100%;position:relative;z-index:0}
+  .stagewrap canvas{position:absolute;inset:0;width:100%;height:100%}
+  .stagewrap.drawing canvas{cursor:crosshair}
+
+  .transport{display:flex;gap:10px;align-items:center;background:var(--panel);
+             border:1px solid var(--line);border-top:none;padding:8px 12px}
+  .transport .tbtn{padding:5px 11px;border:1px solid var(--line);background:var(--panel-2);font-size:13px}
+  .transport .tbtn:hover{border-color:var(--muted)}
+  .transport .tc{font:12px var(--mono);color:var(--muted);margin-left:auto}
+  .transport input[type=range]{flex:1;accent-color:var(--amber)}
+
+  .timeline{background:var(--panel);border:1px solid var(--line);border-top:none;
+            padding:10px 12px 12px;position:relative}
+  .timeline .rows{position:relative}
+  .tl-row{height:9px;margin-top:3px;position:relative}
+  .tl-bar{position:absolute;top:1px;bottom:1px;background:var(--amber-dim);cursor:pointer}
+  .tl-bar.on{background:var(--amber)}
+  .tl-bar.off{background:var(--faint)}
+  .tl-bar.sel{outline:1.5px solid #fff}
+  .playhead{position:absolute;top:0;bottom:0;width:1.5px;background:#fff;pointer-events:none}
+
+  .toolrow{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  .btn{padding:8px 14px;border:1px solid var(--line);background:var(--panel-2);font-weight:600;font-size:13px}
+  .btn:hover{border-color:var(--muted)}
+  .btn.primary{background:var(--amber);color:#1a1204;border-color:var(--amber)}
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.warn{color:var(--amber);border-color:var(--amber-dim)}
+  .btn[disabled]{opacity:.45;cursor:default}
+  .toolrow select{background:var(--panel-2);color:var(--text);border:1px solid var(--line);padding:7px 9px}
+
+  /* ---------- ledger ---------- */
+  .ledger{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;min-height:420px;max-height:78vh}
+  .tabs{display:flex;border-bottom:1px solid var(--line)}
+  .tabs button{flex:1;padding:10px;font:600 11px var(--mono);letter-spacing:.12em;
+               text-transform:uppercase;color:var(--muted);border-bottom:2px solid transparent}
+  .tabs button.on{color:var(--text);border-bottom-color:var(--amber)}
+  .ledger .body{overflow-y:auto;flex:1}
+
+  .lgroup{padding:9px 14px 4px;font:600 10.5px var(--mono);letter-spacing:.14em;
+          text-transform:uppercase;color:var(--faint);border-bottom:1px solid var(--line)}
+  .trow{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+  .trow:hover{background:var(--panel-2)}
+  .trow.sel{background:var(--panel-2);box-shadow:inset 2px 0 0 var(--amber)}
+  .tid{font:11.5px var(--mono);color:var(--muted);width:66px;flex:none}
+  .tmetal{flex:1;min-width:0}
+  .tname{font-size:13px;font-weight:600;text-transform:capitalize}
+  .tsub{font:10.5px var(--mono);color:var(--faint)}
+  .chip{font:600 10px var(--mono);letter-spacing:.08em;padding:3px 7px;flex:none;text-transform:uppercase}
+  .chip.red{color:#1a1204;background:var(--amber)}
+  .chip.res{color:var(--steel);border:1px solid var(--steel)}
+  .conf{font:600 10px var(--mono);padding:3px 7px;flex:none;border:1px solid var(--line)}
+  .conf.hi{color:#4ade80;border-color:#4ade80}
+  .conf.med{color:var(--amber);border-color:var(--amber-dim)}
+  .conf.lo{color:var(--red);border-color:var(--red)}
+  .trow .mini{color:var(--faint);font-size:15px;padding:2px 5px}
+  .trow .mini:hover{color:var(--red)}
+
+  .audit-item{padding:10px 14px;border-bottom:1px solid var(--line)}
+  .audit-item .ah{display:flex;gap:8px;font:10.5px var(--mono);color:var(--faint);margin-bottom:3px}
+  .audit-item .actor{color:var(--amber)}
+  .audit-item .actor.ai{color:var(--steel)}
+  .audit-item p{font-size:12.5px;color:var(--text)}
+
+  .empty{padding:26px 18px;color:var(--faint);font-size:13px;text-align:center}
+
+  /* ---------- modal ---------- */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal-bg.on{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);padding:20px 22px;width:340px}
+  .modal h3{font-size:14px;margin-bottom:14px}
+  .modal .frow{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}
+  .modal label{font-size:12.5px;color:var(--muted)}
+  .modal select,.modal input{background:var(--panel-2);color:var(--text);border:1px solid var(--line);padding:6px 8px;width:150px}
+  .modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--panel-2);
+         border:1px solid var(--line);padding:9px 16px;font-size:13px;display:none;z-index:60}
+  .footer-note{margin-top:14px;color:var(--faint);font-size:11.5px}
+  @media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="mark" aria-hidden="true"></div>
+  <div>
+    <h1>Redaction Review</h1>
+    <div class="eyebrow">disclosure preparation &mdash; prototype</div>
+  </div>
+  <div class="case" id="caseInfo" hidden>
+    <div class="name" id="caseName"></div>
+    <div class="sub" id="caseSub"></div>
+  </div>
+</header>
+
+<main id="main"></main>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal" role="dialog" aria-label="New manual region">
+    <h3>New manual region</h3>
+    <div class="frow"><label for="mLabel">Label</label>
+      <select id="mLabel">
+        <option value="face">face</option><option value="plate">plate</option>
+        <option value="screen">screen</option><option value="person">person</option>
+        <option value="document">document</option><option value="other">other</option>
+      </select></div>
+    <div class="frow"><label for="mSecs">Hold for (seconds)</label>
+      <input id="mSecs" type="number" min="0.5" step="0.5" value="3"></div>
+    <div class="frow"><label for="mMode">Motion</label>
+      <select id="mMode">
+        <option value="static">Static (box stays put)</option>
+        <option value="track">Auto-track forward (CSRT)</option>
+      </select></div>
+    <div class="actions">
+      <button class="btn" id="mCancel">Cancel</button>
+      <button class="btn primary" id="mSave">Add region</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const api = (p, opt) => fetch(p, opt).then(r => { if(!r.ok) throw new Error("Request failed"); return r.json(); });
+
+const LABEL_ORDER = ["face","plate","person","screen","vehicle","document","other","manual"];
+let PID=null, META=null, TRACKS=[], AUDIT=[], FPS=30, NFRAMES=1;
+let selId=null, tab="regions", drawing=false, drawBox=null, pendingBox=null;
+let video=null, canvas=null, ctx=null, work=document.createElement("canvas");
+
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.style.display="block";
+  clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none", 2600); }
+
+/* ============================== upload view ============================== */
+function uploadView(){
+  $("#caseInfo").hidden = true;
+  $("#main").innerHTML = `
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a video">
+      <h2>Drop body-camera footage here</h2>
+      <p>or click to choose a file &mdash; MP4, MOV, AVI, MKV</p>
+      <input id="file" type="file" accept="video/*" hidden>
+    </div>
+    <div class="opts">
+      <span class="eyebrow">detect</span>
+      <label class="cb"><input type="checkbox" id="dFace" checked> Faces</label>
+      <label class="cb"><input type="checkbox" id="dPlate" checked> Licence plates</label>
+      <label class="cb"><input type="checkbox" id="dScreen" checked> Screens</label>
+      <label class="cb"><input type="checkbox" id="dPerson"> Full people</label>
+      <span class="eyebrow" style="margin-left:12px">scan</span>
+      <select id="stride" aria-label="Detection density">
+        <option value="1">Every frame (slowest, best)</option>
+        <option value="2" selected>Every 2nd frame</option>
+        <option value="3">Every 3rd frame</option>
+        <option value="5">Every 5th frame (fastest)</option>
+      </select>
+    </div>
+    <p class="hint">Everything detected is redacted by default. You then restore only what is case-relevant,
+       and the blur is baked in at export &mdash; the original file is never modified.</p>
+    <div class="prev-projects" id="prev"></div>`;
+
+  const drop=$("#drop"), file=$("#file");
+  drop.onclick=()=>file.click();
+  drop.onkeydown=e=>{ if(e.key==="Enter"||e.key===" ") file.click(); };
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add("over");};
+  drop.ondragleave=()=>drop.classList.remove("over");
+  drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");
+    if(e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]);};
+  file.onchange=()=>{ if(file.files[0]) upload(file.files[0]); };
+
+  api("/api/projects").then(list=>{
+    if(!list.length) return;
+    $("#prev").innerHTML = `<div class="eyebrow">previous cases</div>` +
+      list.map(p=>`<a href="#${p.id}">${p.name} &mdash; ${p.created}</a>`).join("");
+  }).catch(()=>{});
+}
+
+function upload(f){
+  const det=[]; if($("#dFace").checked)det.push("face");
+  if($("#dPlate").checked)det.push("plate");
+  if($("#dScreen").checked)det.push("screen");
+  if($("#dPerson").checked)det.push("person");
+  const fd=new FormData();
+  fd.append("video",f); fd.append("detect",det.join(",")); fd.append("stride",$("#stride").value);
+  $("#main").innerHTML=`<div class="stagebox"><div class="eyebrow">uploading</div>
+    <div class="bar"><i style="transform:scaleX(.2)"></i></div>
+    <div class="stage-label">Sending ${f.name}&hellip;</div></div>`;
+  fetch("/api/projects",{method:"POST",body:fd}).then(r=>r.json()).then(meta=>{
+    location.hash=meta.id;
+  }).catch(()=>{ toast("Upload failed"); uploadView(); });
+}
+
+/* ============================ processing view ============================ */
+function pollUntilReady(){
+  $("#main").innerHTML=`<div class="stagebox">
+    <div class="eyebrow" id="stEyebrow">processing</div>
+    <div class="bar"><i id="stBar"></i></div>
+    <div class="stage-label" id="stLabel">Starting&hellip;</div></div>`;
+  const tick=()=>api(`/api/projects/${PID}`).then(({meta,job})=>{
+    META=meta;
+    showCase();
+    if(job.stage==="error"){ $("#stLabel").textContent="Failed: "+job.error; return; }
+    if(job.stage==="ready"){ reviewView(); return; }
+    const names={queued:"Queued", proxy:"Preparing preview copy",
+                 detecting:"AI detection pass \u2014 finding faces, plates, screens",
+                 exporting:"Rendering export"};
+    $("#stEyebrow").textContent=job.stage;
+    $("#stLabel").textContent=(names[job.stage]||job.stage)+"\u2026";
+    $("#stBar").style.transform=`scaleX(${job.progress||0})`;
+    setTimeout(tick, 900);
+  }).catch(()=>setTimeout(tick,1500));
+  tick();
+}
+
+function showCase(){
+  if(!META) return;
+  $("#caseInfo").hidden=false;
+  $("#caseName").textContent=META.name||"";
+  const v=META.video;
+  $("#caseSub").textContent = v ? `${v.width}\u00d7${v.height} \u00b7 ${v.frame_count} frames \u00b7 ${v.fps.toFixed(2)} fps \u00b7 case ${META.id}` : `case ${META.id}`;
+}
+
+/* ============================== review view ============================== */
+function reviewView(){
+  FPS = META.video.fps; NFRAMES = META.video.frame_count;
+  $("#main").innerHTML = `
+  <div class="review">
+    <div>
+      <div class="stagewrap" id="stagewrap">
+        <video id="vid" src="/media/${PID}/proxy.mp4" playsinline></video>
+        <canvas id="cv"></canvas>
+      </div>
+      <div class="transport">
+        <button class="tbtn" id="playBtn" aria-label="Play or pause">&#9654;</button>
+        <button class="tbtn" id="stepB" title="Back one frame">&#8249;f</button>
+        <button class="tbtn" id="stepF" title="Forward one frame">f&#8250;</button>
+        <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek">
+        <span class="tc" id="tc">0:00 / f0</span>
+      </div>
+      <div class="timeline" id="timeline">
+        <div class="eyebrow" style="margin-bottom:6px">region timeline</div>
+        <div class="rows" id="tlRows"></div>
+      </div>
+      <div class="toolrow">
+        <button class="btn warn" id="drawBtn">+ Add region (draw on video)</button>
+        <span style="flex:1"></span>
+        <label class="eyebrow" for="style">export style</label>
+        <select id="style">
+          <option value="pixelate">Pixelate</option>
+          <option value="blur">Gaussian blur</option>
+          <option value="black">Black box</option>
+        </select>
+        <button class="btn primary" id="exportBtn">Export disclosure copy</button>
+        <a class="btn" id="dlBtn" href="/download/${PID}/export.mp4" style="display:none;text-decoration:none">Download export</a>
+      </div>
+      <p class="footer-note">Keys: space play/pause &middot; &larr;/&rarr; step frames &middot; R toggle selected region.
+      Click a box in the video or a row in the ledger to select it. The preview blur is a live overlay &mdash;
+      nothing is baked into pixels until export, and the original upload is never modified.</p>
+    </div>
+
+    <div class="ledger">
+      <div class="tabs">
+        <button id="tabR" class="on">Regions</button>
+        <button id="tabA">Audit trail</button>
+      </div>
+      <div class="body" id="ledgerBody"></div>
+    </div>
+  </div>`;
+
+  video=$("#vid"); canvas=$("#cv"); ctx=canvas.getContext("2d");
+  video.addEventListener("loadedmetadata", ()=>{ sizeCanvas(); loop(); });
+  window.addEventListener("resize", sizeCanvas);
+
+  $("#playBtn").onclick=togglePlay;
+  $("#stepB").onclick=()=>step(-1);
+  $("#stepF").onclick=()=>step(1);
+  $("#seek").oninput=e=>{ video.currentTime = e.target.value/1000*video.duration; };
+  $("#drawBtn").onclick=startDraw;
+  $("#exportBtn").onclick=doExport;
+  $("#tabR").onclick=()=>{tab="regions";renderTabs();};
+  $("#tabA").onclick=()=>{tab="audit";renderTabs();};
+
+  canvas.addEventListener("pointerdown", cvDown);
+  canvas.addEventListener("pointermove", cvMove);
+  canvas.addEventListener("pointerup", cvUp);
+  document.addEventListener("keydown", keys);
+
+  $("#mCancel").onclick=()=>{ $("#modalBg").classList.remove("on"); pendingBox=null; };
+  $("#mSave").onclick=saveManual;
+
+  refreshTracks(); refreshAudit(); checkExport();
+}
+
+function sizeCanvas(){
+  const r=video.getBoundingClientRect();
+  canvas.width=r.width*devicePixelRatio; canvas.height=r.height*devicePixelRatio;
+  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+}
+
+function confStr(t){ const c=t.conf; return c!=null ? `${Math.round(c*100)}%` : ""; }
+function confClass(t){ const c=t.conf; if(c==null)return"hi"; return c>=0.75?"hi":c>=0.5?"med":"lo"; }
+const curFrame=()=>Math.min(NFRAMES-1, Math.round(video.currentTime*FPS));
+const fmt=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,"0")}`;
+
+function togglePlay(){ video.paused?video.play():video.pause();
+  $("#playBtn").innerHTML=video.paused?"&#9654;":"&#10073;&#10073;"; }
+function step(d){ video.pause(); $("#playBtn").innerHTML="&#9654;";
+  video.currentTime=Math.max(0,video.currentTime+d/FPS); }
+
+function keys(e){
+  if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;
+  if(e.code==="Space"){e.preventDefault();togglePlay();}
+  if(e.key==="ArrowLeft")step(-1);
+  if(e.key==="ArrowRight")step(1);
+  if((e.key==="r"||e.key==="R")&&selId!=null)toggleTrack(selId);
+}
+
+/* ------------------------------ draw loop ------------------------------ */
+function activeBoxes(f){
+  const out=[];
+  for(const t of TRACKS){
+    if(f<t.start||f>t.end)continue;
+    const b=t.frames[f] ?? t.frames[String(f)];
+    if(b)out.push({t,b});
+  }
+  return out;
+}
+
+function loop(){
+  const W=canvas.width/devicePixelRatio, H=canvas.height/devicePixelRatio;
+  ctx.clearRect(0,0,W,H);
+  const f=curFrame();
+  for(const {t,b} of activeBoxes(f)){
+    const x=b[0]*W,y=b[1]*H,w=b[2]*W,h=b[3]*H;
+    if(t.redacted){
+      // live pixelation preview taken from the video element itself
+      try{
+        const sw=Math.max(1,Math.round(w/14)), sh=Math.max(1,Math.round(h/14));
+        work.width=sw; work.height=sh;
+        const wctx=work.getContext("2d");
+        wctx.drawImage(video, b[0]*video.videoWidth, b[1]*video.videoHeight,
+          b[2]*video.videoWidth, b[3]*video.videoHeight, 0,0,sw,sh);
+        ctx.imageSmoothingEnabled=false;
+        ctx.drawImage(work,0,0,sw,sh,x,y,w,h);
+        ctx.imageSmoothingEnabled=true;
+      }catch(_){ ctx.fillStyle="rgba(20,22,26,.92)"; ctx.fillRect(x,y,w,h); }
+      ctx.strokeStyle = t.id===selId ? "#ffffff" : "rgba(255,178,36,.9)";
+      ctx.lineWidth = t.id===selId ? 2 : 1.2;
+      ctx.strokeRect(x,y,w,h);
+      tag(ctx,x,y,`${t.label} #${t.id} ${confStr(t)}`, "#ffb224");
+    }else{
+      ctx.setLineDash([5,4]);
+      ctx.strokeStyle = t.id===selId ? "#ffffff" : "rgba(111,168,220,.95)";
+      ctx.lineWidth = t.id===selId ? 2 : 1.2;
+      ctx.strokeRect(x,y,w,h);
+      ctx.setLineDash([]);
+      tag(ctx,x,y,`${t.label} #${t.id} ${confStr(t)} \u00b7 restored`, "#6fa8dc");
+    }
+  }
+  if(drawBox){
+    ctx.strokeStyle="#fff"; ctx.setLineDash([4,3]); ctx.lineWidth=1.5;
+    ctx.strokeRect(drawBox.x,drawBox.y,drawBox.w,drawBox.h); ctx.setLineDash([]);
+  }
+  $("#tc").textContent=`${fmt(video.currentTime)} / f${f}`;
+  if(!seekDrag) $("#seek").value=video.duration?video.currentTime/video.duration*1000:0;
+  positionPlayhead(f);
+  requestAnimationFrame(loop);
+}
+let seekDrag=false;
+document.addEventListener("pointerdown",e=>{ if(e.target.id==="seek")seekDrag=true; });
+document.addEventListener("pointerup",()=>seekDrag=false);
+
+function tag(c,x,y,text,color){
+  c.font="600 10px ui-monospace,monospace";
+  const w=c.measureText(text).width+10;
+  c.fillStyle="rgba(16,18,21,.85)"; c.fillRect(x,Math.max(0,y-15),w,14);
+  c.fillStyle=color; c.fillText(text,x+5,Math.max(10,y-4.5));
+}
+
+/* --------------------------- canvas interaction ------------------------ */
+function startDraw(){ drawing=true; video.pause(); $("#playBtn").innerHTML="&#9654;";
+  $("#stagewrap").classList.add("drawing"); toast("Drag a box over the area to redact"); }
+
+function cvPos(e){ const r=canvas.getBoundingClientRect();
+  return {x:e.clientX-r.left, y:e.clientY-r.top, W:r.width, H:r.height}; }
+
+function cvDown(e){
+  const p=cvPos(e);
+  if(drawing){ drawBox={x:p.x,y:p.y,w:0,h:0,active:true}; return; }
+  // hit test (topmost = last drawn)
+  const f=curFrame(); const hits=activeBoxes(f);
+  for(let i=hits.length-1;i>=0;i--){
+    const {t,b}=hits[i];
+    const x=b[0]*p.W,y=b[1]*p.H,w=b[2]*p.W,h=b[3]*p.H;
+    if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){ select(t.id); return; }
+  }
+  select(null);
+}
+function cvMove(e){
+  if(!drawBox||!drawBox.active)return;
+  const p=cvPos(e);
+  drawBox.w=p.x-drawBox.x; drawBox.h=p.y-drawBox.y;
+}
+function cvUp(){
+  if(!drawBox||!drawBox.active)return;
+  drawBox.active=false;
+  const r=canvas.getBoundingClientRect();
+  let {x,y,w,h}=drawBox;
+  if(w<0){x+=w;w=-w;} if(h<0){y+=h;h=-h;}
+  if(w<6||h<6){ drawBox=null; drawing=false; $("#stagewrap").classList.remove("drawing"); return; }
+  pendingBox=[x/r.width, y/r.height, w/r.width, h/r.height];
+  drawBox={x,y,w,h};
+  $("#modalBg").classList.add("on");
+}
+
+function saveManual(){
+  const body={label:$("#mLabel").value, box:pendingBox, frame:curFrame(),
+              seconds:parseFloat($("#mSecs").value)||3, mode:$("#mMode").value};
+  $("#modalBg").classList.remove("on");
+  const tracking = body.mode==="track";
+  if(tracking) toast("Tracking region forward\u2026");
+  api(`/api/projects/${PID}/tracks`,{method:"POST",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+    .then(t=>{ drawBox=null; drawing=false; $("#stagewrap").classList.remove("drawing");
+      refreshTracks().then(()=>select(t.id)); refreshAudit();
+      toast(`Added ${t.label} #${t.id}`); })
+    .catch(()=>toast("Could not add region"));
+}
+
+/* ------------------------------- data ops ------------------------------ */
+function refreshTracks(){
+  return api(`/api/projects/${PID}/tracks`).then(ts=>{ TRACKS=ts; renderTabs(); renderTimeline(); });
+}
+function refreshAudit(){
+  return api(`/api/projects/${PID}/audit`).then(a=>{ AUDIT=a; if(tab==="audit")renderTabs(); });
+}
+function toggleTrack(id){
+  api(`/api/projects/${PID}/tracks/${id}/toggle`,{method:"POST"}).then(t=>{
+    const i=TRACKS.findIndex(x=>x.id===id); if(i>=0)TRACKS[i]=t;
+    renderTabs(); renderTimeline(); refreshAudit();
+    toast(`${t.label} #${t.id} ${t.redacted?"redacted":"restored"}`);
+  });
+}
+function delTrack(id){
+  if(!confirm("Delete this region entirely (mark as false detection)?"))return;
+  api(`/api/projects/${PID}/tracks/${id}`,{method:"DELETE"}).then(()=>{
+    TRACKS=TRACKS.filter(t=>t.id!==id); if(selId===id)selId=null;
+    renderTabs(); renderTimeline(); refreshAudit();
+  });
+}
+function select(id){ selId=id; renderTabs(); renderTimeline();
+  if(id!=null){ const t=TRACKS.find(x=>x.id===id);
+    if(t && (curFrame()<t.start||curFrame()>t.end)) video.currentTime=t.start/FPS; } }
+
+/* ------------------------------ rendering ------------------------------ */
+function renderTabs(){
+  $("#tabR").classList.toggle("on",tab==="regions");
+  $("#tabA").classList.toggle("on",tab==="audit");
+  const el=$("#ledgerBody");
+  if(tab==="audit"){
+    el.innerHTML = AUDIT.length ? AUDIT.slice().reverse().map(a=>`
+      <div class="audit-item">
+        <div class="ah"><span>${a.ts}</span>
+          <span class="actor ${a.actor==="AI"?"ai":""}">${a.actor}</span>
+          <span>${a.action}</span></div>
+        <p>${esc(a.detail)}</p>
+      </div>`).join("") : `<div class="empty">No audit entries yet.</div>`;
+    return;
+  }
+  if(!TRACKS.length){ el.innerHTML=`<div class="empty">No regions detected.<br>
+    Use &ldquo;Add region&rdquo; to draw one manually.</div>`; return; }
+  const groups={};
+  for(const t of TRACKS)(groups[t.label] ??= []).push(t);
+  const order=[...LABEL_ORDER, ...Object.keys(groups).filter(k=>!LABEL_ORDER.includes(k))];
+  el.innerHTML = order.filter(k=>groups[k]).map(k=>`
+    <div class="lgroup">${k} &middot; ${groups[k].length}</div>` +
+    groups[k].map(t=>`
+      <div class="trow ${t.id===selId?"sel":""}" data-id="${t.id}">
+        <span class="tid">#${String(t.id).padStart(3,"0")}</span>
+        <div class="tmetal">
+          <div class="tname">${t.label}</div>
+          <div class="tsub">f${t.start}&ndash;f${t.end} &middot; ${t.source}</div>
+        </div>
+        <span class="conf ${confClass(t)}" title="Detection confidence">${confStr(t)||"—"}</span>
+        <button class="chip ${t.redacted?"red":"res"}" data-act="toggle" data-id="${t.id}"
+          title="Toggle redaction">${t.redacted?"redacted":"restored"}</button>
+        <button class="mini" data-act="del" data-id="${t.id}" title="Delete region">&times;</button>
+      </div>`).join("")).join("");
+  el.querySelectorAll(".trow").forEach(r=>r.onclick=e=>{
+    const act=e.target.dataset.act, id=+e.target.dataset.id;
+    if(act==="toggle"){toggleTrack(id);e.stopPropagation();return;}
+    if(act==="del"){delTrack(id);e.stopPropagation();return;}
+    select(+r.dataset.id);
+  });
+}
+
+function renderTimeline(){
+  const rows=$("#tlRows"); if(!rows)return;
+  const shown=TRACKS.slice(0,24);
+  rows.innerHTML = shown.map(t=>`
+    <div class="tl-row"><div class="tl-bar ${t.redacted?"on":"off"} ${t.id===selId?"sel":""}"
+      style="left:${t.start/NFRAMES*100}%;width:${Math.max(0.6,(t.end-t.start+1)/NFRAMES*100)}%"
+      data-id="${t.id}" title="${t.label} #${t.id}"></div></div>`).join("")
+    + (TRACKS.length>24?`<div class="tsub" style="margin-top:4px;color:var(--faint)">+${TRACKS.length-24} more in ledger</div>`:"")
+    + `<div class="playhead" id="playhead"></div>`;
+  rows.querySelectorAll(".tl-bar").forEach(b=>b.onclick=()=>select(+b.dataset.id));
+}
+function positionPlayhead(f){
+  const ph=$("#playhead"); if(ph) ph.style.left=(f/NFRAMES*100)+"%";
+}
+
+/* -------------------------------- export ------------------------------- */
+function doExport(){
+  const btn=$("#exportBtn"); btn.disabled=true; btn.textContent="Rendering\u2026";
+  api(`/api/projects/${PID}/export`,{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({style:$("#style").value})}).then(()=>{
+    const poll=()=>api(`/api/projects/${PID}`).then(({job,has_export})=>{
+      if(job.stage==="exporting"){ btn.textContent=`Rendering ${(job.progress*100|0)}%`; setTimeout(poll,800); return; }
+      btn.disabled=false; btn.textContent="Export disclosure copy";
+      if(job.stage==="error"){ toast("Export failed: "+job.error); return; }
+      if(has_export){ $("#dlBtn").style.display="inline-block"; refreshAudit();
+        toast("Export complete \u2014 redactions are now permanent in the copy"); }
+    });
+    poll();
+  }).catch(()=>{ btn.disabled=false; btn.textContent="Export disclosure copy"; });
+}
+function checkExport(){
+  api(`/api/projects/${PID}`).then(({has_export})=>{
+    if(has_export)$("#dlBtn").style.display="inline-block"; });
+}
+
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+/* ------------------------------- routing ------------------------------- */
+function route(){
+  PID = location.hash.replace("#","") || null;
+  selId=null; TRACKS=[]; AUDIT=[];
+  if(!PID){ uploadView(); return; }
+  api(`/api/projects/${PID}`).then(({meta,job})=>{
+    META=meta; showCase();
+    if(job.stage==="ready") reviewView(); else pollUntilReady();
+  }).catch(()=>{ location.hash=""; uploadView(); });
+}
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
