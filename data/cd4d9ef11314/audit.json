@@ -1,1 +1,0 @@
-[{"ts": "2026-07-02 00:50:51", "actor": "system", "action": "ingest", "detail": "Uploaded 'sample.mp4'. Original preserved as original.mp4. Detection: face, plate, screen, every 2 frame(s)."}, {"ts": "2026-07-02 00:50:51", "actor": "system", "action": "error", "detail": "Processing failed: [Errno 2] No such file or directory: 'ffmpeg'"}]
